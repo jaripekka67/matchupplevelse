@@ -42,3 +42,4 @@ Thumbs.db
 
 # Dataexport vid flytt (innehåller lösenordshashar)
 flytt*.json
+flytt_import.sql
