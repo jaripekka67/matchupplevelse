@@ -32,10 +32,12 @@ export function getClient(): SupabaseClient {
       'Supabase-konfiguration saknas. Skapa frontend/.env.local från .env.example och fyll i VITE_SUPABASE_URL och VITE_SUPABASE_ANON_KEY.',
     );
   }
+  // Appen har ett eget schema i det delade Supabase-projektet (inte public). Klienten är otypad
+  // (ingen genererad databastyp), så schemanamnet i typen spelar ingen roll. Därför castas till
+  // standardtypen som resten av koden använder.
   client = createClient(cfg.url, cfg.anonKey, {
     auth: { persistSession: true, autoRefreshToken: true },
-    // Appen har ett eget schema i det delade Supabase-projektet (inte public).
     db: { schema: 'matchupplevelse' },
-  });
+  }) as unknown as SupabaseClient;
   return client;
 }

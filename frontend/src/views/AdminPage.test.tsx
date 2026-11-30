@@ -157,7 +157,7 @@ function importBackend(overrides: Parameters<typeof makeFakeBackend>[0] = {}) {
 
 describe('AdminPage – FOGIS-import', () => {
   it('hämtar, bygger förhandsgranskning och importerar', async () => {
-    const importGames = vi.fn(async () => ok({ created: 1, updated: 0, skipped: 0 }));
+    const importGames = vi.fn(async (..._args: unknown[]) => ok({ created: 1, updated: 0, skipped: 0 }));
     const games = vi.fn(async () => ok(fogisResponse));
     const backend = importBackend({ fogis: { games, importGames } });
     render(<AdminPage backend={backend} roles={adminRoles} />);
