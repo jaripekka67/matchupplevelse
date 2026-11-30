@@ -10,35 +10,35 @@
 -- Behörighetskontroll för import (admin i lagets förening)
 -- ---------------------------------------------------------------------------
 
-create or replace function public.import_check(p_team uuid)
+create or replace function matchupplevelse.import_check(p_team uuid)
 returns void
 language plpgsql security invoker
-set search_path = public
+set search_path = matchupplevelse
 as $$
 begin
-  if p_team is null or auth.uid() is null or not public.is_admin(public.team_club(p_team)) then
+  if p_team is null or auth.uid() is null or not matchupplevelse.is_admin(matchupplevelse.team_club(p_team)) then
     raise exception 'Ingen behörighet (kräver föreningsadmin)' using errcode = '42501';
   end if;
 end $$;
 
-revoke execute on function public.import_check(uuid) from public, anon;
-grant  execute on function public.import_check(uuid) to authenticated;
+revoke execute on function matchupplevelse.import_check(uuid) from public, anon;
+grant  execute on function matchupplevelse.import_check(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- save_series: [{competitionId, name, season}]
 -- ---------------------------------------------------------------------------
 
-create or replace function public.save_series(p_team uuid, p_series jsonb)
+create or replace function matchupplevelse.save_series(p_team uuid, p_series jsonb)
 returns jsonb
 language plpgsql security invoker
-set search_path = public
+set search_path = matchupplevelse
 as $$
 declare
   s jsonb;
   cid text;
   saved int := 0;
 begin
-  perform public.import_check(p_team);
+  perform matchupplevelse.import_check(p_team);
   if jsonb_typeof(p_series) is distinct from 'array' or jsonb_array_length(p_series) > 200 then
     raise exception 'Ogiltigt val av serier' using errcode = '22023';
   end if;
@@ -49,7 +49,7 @@ begin
        or char_length(coalesce(s ->> 'season', '')) > 40 then
       raise exception 'Ogiltig serie' using errcode = '22023';
     end if;
-    insert into public.series (team_id, competition_id, name, season)
+    insert into matchupplevelse.series (team_id, competition_id, name, season)
     values (p_team, cid, s ->> 'name', nullif(s ->> 'season', ''))
     on conflict (team_id, competition_id) do update
       set name = excluded.name, season = excluded.season;
@@ -58,8 +58,8 @@ begin
   return jsonb_build_object('saved', saved);
 end $$;
 
-revoke execute on function public.save_series(uuid, jsonb) from public, anon;
-grant  execute on function public.save_series(uuid, jsonb) to authenticated;
+revoke execute on function matchupplevelse.save_series(uuid, jsonb) from public, anon;
+grant  execute on function matchupplevelse.save_series(uuid, jsonb) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- import_fogis_games
@@ -69,10 +69,10 @@ grant  execute on function public.save_series(uuid, jsonb) to authenticated;
 --   Ger {created, updated}.
 -- ---------------------------------------------------------------------------
 
-create or replace function public.import_fogis_games(p_team uuid, p_inserts jsonb, p_updates jsonb)
+create or replace function matchupplevelse.import_fogis_games(p_team uuid, p_inserts jsonb, p_updates jsonb)
 returns jsonb
 language plpgsql security invoker
-set search_path = public
+set search_path = matchupplevelse
 as $$
 declare
   g jsonb;
@@ -82,7 +82,7 @@ declare
   updated int := 0;
   skipped int := 0;
 begin
-  perform public.import_check(p_team);
+  perform matchupplevelse.import_check(p_team);
   if jsonb_typeof(p_inserts) is distinct from 'array' or jsonb_typeof(p_updates) is distinct from 'array'
      or jsonb_array_length(p_inserts) > 600 or jsonb_array_length(p_updates) > 600 then
     raise exception 'Ogiltig import' using errcode = '22023';
@@ -102,7 +102,7 @@ begin
     end if;
 
     -- Spelformen kommer från subteamet. Är den inte tillåten (annat än 3v3/5v5/7v7) hoppas matchen.
-    select game_format into fmt from public.subteams where id = (g ->> 'subteamId')::uuid and team_id = p_team;
+    select game_format into fmt from matchupplevelse.subteams where id = (g ->> 'subteamId')::uuid and team_id = p_team;
     if fmt is null or fmt not in ('3v3', '5v5', '7v7') then
       skipped := skipped + 1;
       continue;
@@ -110,7 +110,7 @@ begin
 
     -- Dedup: finns matchen redan (fogis_game_id, eller samma dag + motståndare) hoppas insert.
     if exists (
-      select 1 from public.fixtures f
+      select 1 from matchupplevelse.fixtures f
       where f.team_id = p_team
         and (
           f.fogis_game_id = (g ->> 'fogisGameId')
@@ -124,7 +124,7 @@ begin
       continue;
     end if;
 
-    insert into public.fixtures
+    insert into matchupplevelse.fixtures
       (team_id, subteam_id, external_id, fogis_game_id, source, kickoff, competition, competition_id, home, away, is_home, place)
     values
       (p_team, (g ->> 'subteamId')::uuid, 'fogis:' || (g ->> 'fogisGameId'), g ->> 'fogisGameId', 'fogis',
@@ -148,7 +148,7 @@ begin
       raise exception 'Ogiltig match i importen' using errcode = '22023';
     end if;
 
-    update public.fixtures set
+    update matchupplevelse.fixtures set
       fogis_game_id  = g ->> 'fogisGameId',
       kickoff        = replace(g ->> 'kickoff', 'T', ' ')::timestamptz,
       competition    = nullif(g ->> 'competition', ''),
@@ -170,5 +170,5 @@ begin
   return jsonb_build_object('created', created, 'updated', updated, 'skipped', skipped);
 end $$;
 
-revoke execute on function public.import_fogis_games(uuid, jsonb, jsonb) from public, anon;
-grant  execute on function public.import_fogis_games(uuid, jsonb, jsonb) to authenticated;
+revoke execute on function matchupplevelse.import_fogis_games(uuid, jsonb, jsonb) from public, anon;
+grant  execute on function matchupplevelse.import_fogis_games(uuid, jsonb, jsonb) to authenticated;

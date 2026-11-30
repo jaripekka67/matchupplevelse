@@ -26,14 +26,14 @@ begin
     (u_admin, 'admin@test.invalid', 'authenticated', 'authenticated'),
     (u_lead,  'lead@test.invalid',  'authenticated', 'authenticated'),
     (u_other, 'other@test.invalid', 'authenticated', 'authenticated');
-  insert into public.clubs (id, name, slug) values
+  insert into matchupplevelse.clubs (id, name, slug) values
     (club_a, 'Förening A', 'forening-a'),
     (club_b, 'Förening B', 'forening-b');
-  insert into public.club_members (user_id, club_id, role) values
+  insert into matchupplevelse.club_members (user_id, club_id, role) values
     (u_admin, club_a, 'club_admin'),
     (u_lead,  club_a, 'member'),
     (u_other, club_b, 'member');
-  insert into public.platform_admins (user_id) values (u_super);
+  insert into matchupplevelse.platform_admins (user_id) values (u_super);
 
   -- ---------------------------------------------------------------------------
   -- Rollhjälpare
@@ -42,7 +42,7 @@ begin
   -- superadmin: is_superadmin = true
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_super), true); set local role authenticated;
-    execute 'select (public.is_superadmin())::text' into v;
+    execute 'select (matchupplevelse.is_superadmin())::text' into v;
     reset role; total := total + 1;
     if v is distinct from 'true' then fails := fails || ('superadmin is_superadmin: fick '||coalesce(v,'null')||', väntade true'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('superadmin is_superadmin: fel '||sqlerrm); end;
@@ -50,7 +50,7 @@ begin
   -- vanlig användare: is_superadmin = false
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute 'select (public.is_superadmin())::text' into v;
+    execute 'select (matchupplevelse.is_superadmin())::text' into v;
     reset role; total := total + 1;
     if v is distinct from 'false' then fails := fails || ('ledare inte superadmin: fick '||coalesce(v,'null')||', väntade false'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ledare inte superadmin: fel '||sqlerrm); end;
@@ -58,7 +58,7 @@ begin
   -- föreningsadmin: is_admin egen = true
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select (public.is_admin(%L))::text', club_a) into v;
+    execute format('select (matchupplevelse.is_admin(%L))::text', club_a) into v;
     reset role; total := total + 1;
     if v is distinct from 'true' then fails := fails || ('admin is_admin egen: fick '||coalesce(v,'null')||', väntade true'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('admin is_admin egen: fel '||sqlerrm); end;
@@ -66,7 +66,7 @@ begin
   -- föreningsadmin: is_admin annan = false
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select (public.is_admin(%L))::text', club_b) into v;
+    execute format('select (matchupplevelse.is_admin(%L))::text', club_b) into v;
     reset role; total := total + 1;
     if v is distinct from 'false' then fails := fails || ('admin is_admin annan: fick '||coalesce(v,'null')||', väntade false'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('admin is_admin annan: fel '||sqlerrm); end;
@@ -74,7 +74,7 @@ begin
   -- ledare: is_admin egen = false (bara medlem)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute format('select (public.is_admin(%L))::text', club_a) into v;
+    execute format('select (matchupplevelse.is_admin(%L))::text', club_a) into v;
     reset role; total := total + 1;
     if v is distinct from 'false' then fails := fails || ('ledare inte is_admin: fick '||coalesce(v,'null')||', väntade false'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ledare inte is_admin: fel '||sqlerrm); end;
@@ -82,7 +82,7 @@ begin
   -- ledare: is_active egen = true
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute format('select (public.is_active(%L))::text', club_a) into v;
+    execute format('select (matchupplevelse.is_active(%L))::text', club_a) into v;
     reset role; total := total + 1;
     if v is distinct from 'true' then fails := fails || ('ledare is_active egen: fick '||coalesce(v,'null')||', väntade true'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ledare is_active egen: fel '||sqlerrm); end;
@@ -90,7 +90,7 @@ begin
   -- ledare: is_active annan = false
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute format('select (public.is_active(%L))::text', club_b) into v;
+    execute format('select (matchupplevelse.is_active(%L))::text', club_b) into v;
     reset role; total := total + 1;
     if v is distinct from 'false' then fails := fails || ('ledare is_active annan: fick '||coalesce(v,'null')||', väntade false'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ledare is_active annan: fel '||sqlerrm); end;
@@ -98,7 +98,7 @@ begin
   -- superadmin: is_admin annan förening = true (ser allt)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_super), true); set local role authenticated;
-    execute format('select (public.is_admin(%L))::text', club_b) into v;
+    execute format('select (matchupplevelse.is_admin(%L))::text', club_b) into v;
     reset role; total := total + 1;
     if v is distinct from 'true' then fails := fails || ('superadmin is_admin annan: fick '||coalesce(v,'null')||', väntade true'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('superadmin is_admin annan: fel '||sqlerrm); end;
@@ -110,7 +110,7 @@ begin
   -- ledare ser bara egen förening
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute 'select (count(*))::text from public.clubs' into v;
+    execute 'select (count(*))::text from matchupplevelse.clubs' into v;
     reset role; total := total + 1;
     if v is distinct from '1' then fails := fails || ('ledare ser 1 förening: fick '||coalesce(v,'null')||', väntade 1'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ledare ser 1 förening: fel '||sqlerrm); end;
@@ -118,7 +118,7 @@ begin
   -- superadmin ser båda testföreningarna
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_super), true); set local role authenticated;
-    execute format('select (count(*))::text from public.clubs where id in (%L,%L)', club_a, club_b) into v;
+    execute format('select (count(*))::text from matchupplevelse.clubs where id in (%L,%L)', club_a, club_b) into v;
     reset role; total := total + 1;
     if v is distinct from '2' then fails := fails || ('superadmin ser 2 föreningar: fick '||coalesce(v,'null')||', väntade 2'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('superadmin ser 2 föreningar: fel '||sqlerrm); end;
@@ -126,7 +126,7 @@ begin
   -- anon ser inga föreningar
   begin
     perform set_config('request.jwt.claims', '', true); set local role anon;
-    execute 'select (count(*))::text from public.clubs' into v;
+    execute 'select (count(*))::text from matchupplevelse.clubs' into v;
     reset role; total := total + 1;
     if v is distinct from '0' then fails := fails || ('anon ser 0 föreningar: fick '||coalesce(v,'null')||', väntade 0'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('anon ser 0 föreningar: fel '||sqlerrm); end;
@@ -134,7 +134,7 @@ begin
   -- föreningsadmin ser föreningens club_members (admin + ledare = 2)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute 'select (count(*))::text from public.club_members' into v;
+    execute 'select (count(*))::text from matchupplevelse.club_members' into v;
     reset role; total := total + 1;
     if v is distinct from '2' then fails := fails || ('admin ser 2 medlemmar: fick '||coalesce(v,'null')||', väntade 2'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('admin ser 2 medlemmar: fel '||sqlerrm); end;
@@ -142,7 +142,7 @@ begin
   -- ledare ser bara sin egen club_members-rad
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute 'select (count(*))::text from public.club_members' into v;
+    execute 'select (count(*))::text from matchupplevelse.club_members' into v;
     reset role; total := total + 1;
     if v is distinct from '1' then fails := fails || ('ledare ser egen medlemsrad: fick '||coalesce(v,'null')||', väntade 1'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ledare ser egen medlemsrad: fel '||sqlerrm); end;
@@ -154,7 +154,7 @@ begin
   -- föreningsadmin kan INTE skapa förening
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute 'insert into public.clubs(name,slug) values (''Hack'',''hack'')';
+    execute 'insert into matchupplevelse.clubs(name,slug) values (''Hack'',''hack'')';
     reset role; total := total + 1;
     fails := fails || 'admin kan inte skapa förening: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -162,7 +162,7 @@ begin
   -- superadmin KAN skapa förening
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_super), true); set local role authenticated;
-    execute 'insert into public.clubs(name,slug) values (''Ny'',''ny-forening-test'')';
+    execute 'insert into matchupplevelse.clubs(name,slug) values (''Ny'',''ny-forening-test'')';
     get diagnostics n = row_count;
     reset role; total := total + 1;
     if n <> 1 then fails := fails || ('superadmin skapar förening: '||n||' rader, väntade 1'); end if;
@@ -171,7 +171,7 @@ begin
   -- ledare kan INTE göra sig själv till föreningsadmin i annan förening
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute format('insert into public.club_members(user_id,club_id,role) values (%L,%L,''club_admin'')', u_lead, club_b);
+    execute format('insert into matchupplevelse.club_members(user_id,club_id,role) values (%L,%L,''club_admin'')', u_lead, club_b);
     reset role; total := total + 1;
     fails := fails || 'ledare kan inte bli admin i annan förening: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -179,7 +179,7 @@ begin
   -- föreningsadmin når INTE platform_admins (nekande policy + revoke)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute 'select count(*) from public.platform_admins';
+    execute 'select count(*) from matchupplevelse.platform_admins';
     reset role; total := total + 1;
     fails := fails || 'admin når inte platform_admins: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -187,7 +187,7 @@ begin
   -- föreningsadmin kan INTE göra sig själv till superadmin
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('insert into public.platform_admins(user_id) values (%L)', u_admin);
+    execute format('insert into matchupplevelse.platform_admins(user_id) values (%L)', u_admin);
     reset role; total := total + 1;
     fails := fails || 'admin kan inte bli superadmin: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -195,7 +195,7 @@ begin
   -- ogiltig slug nekas (CHECK)
   begin
     reset role;
-    execute 'insert into public.clubs(name,slug) values (''X'',''Ogiltig Slug'')';
+    execute 'insert into matchupplevelse.clubs(name,slug) values (''X'',''Ogiltig Slug'')';
     reset role; total := total + 1;
     fails := fails || 'ogiltig slug nekas: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
@@ -203,7 +203,7 @@ begin
   -- ogiltig roll i club_members nekas (CHECK)
   begin
     reset role;
-    execute format('insert into public.club_members(user_id,club_id,role) values (%L,%L,''chef'')', u_other, club_a);
+    execute format('insert into matchupplevelse.club_members(user_id,club_id,role) values (%L,%L,''chef'')', u_other, club_a);
     reset role; total := total + 1;
     fails := fails || 'ogiltig roll nekas: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;

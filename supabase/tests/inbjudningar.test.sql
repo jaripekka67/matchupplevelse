@@ -26,15 +26,15 @@ begin
     (u_admin, 'admin10@test.invalid', 'authenticated', 'authenticated'),
     (u_lead,  'lead10@test.invalid',  'authenticated', 'authenticated'),
     (u_bmem,  'bmem10@test.invalid',  'authenticated', 'authenticated');
-  insert into public.clubs (id, name, slug) values
+  insert into matchupplevelse.clubs (id, name, slug) values
     (club_a, 'Förening A10', 'forening-a10'),
     (club_b, 'Förening B10', 'forening-b10');
-  insert into public.club_members (user_id, club_id, role) values
+  insert into matchupplevelse.club_members (user_id, club_id, role) values
     (u_admin, club_a, 'club_admin'),
     (u_lead,  club_a, 'member'),
     (u_bmem,  club_b, 'member');
-  insert into public.platform_admins (user_id) values (u_super);
-  insert into public.teams (id, club_id, name) values
+  insert into matchupplevelse.platform_admins (user_id) values (u_super);
+  insert into matchupplevelse.teams (id, club_id, name) values
     (team_a, club_a, 'P13-10');
 
   -- ---------------------------------------------------------------------------
@@ -44,7 +44,7 @@ begin
   -- admin bjuder in en e-post utan konto -> väntande inbjudan, has_account = false
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select has_account::text from public.invite_club_member(%L, %L, %L)', club_a, 'reg1@test.invalid', 'member') into v;
+    execute format('select has_account::text from matchupplevelse.invite_club_member(%L, %L, %L)', club_a, 'reg1@test.invalid', 'member') into v;
     reset role; total := total + 1;
     if v is distinct from 'false' then fails := fails || ('invite_club_member utan konto: has_account='||coalesce(v,'null')||', väntade false'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('invite_club_member utan konto: fel '||sqlerrm); end;
@@ -52,7 +52,7 @@ begin
   -- raden finns i club_invites (normaliserad e-post)
   begin
     reset role;
-    select count(*) into n from public.club_invites where club_id = club_a and email = 'reg1@test.invalid';
+    select count(*) into n from matchupplevelse.club_invites where club_id = club_a and email = 'reg1@test.invalid';
     total := total + 1;
     if n <> 1 then fails := fails || ('club_invite skapad: '||n||', väntade 1'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('club_invite skapad: fel '||sqlerrm); end;
@@ -60,12 +60,12 @@ begin
   -- e-post normaliseras (versaler/mellanslag) och är idempotent (ingen dubblett, roll uppdateras)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.invite_club_member(club_a, '  REG1@Test.invalid ', 'club_admin');
+    perform matchupplevelse.invite_club_member(club_a, '  REG1@Test.invalid ', 'club_admin');
     reset role;
-    select count(*) into n from public.club_invites where club_id = club_a and email = 'reg1@test.invalid';
+    select count(*) into n from matchupplevelse.club_invites where club_id = club_a and email = 'reg1@test.invalid';
     total := total + 1;
     if n <> 1 then fails := fails || ('invite idempotent/normaliserad: '||n||' rader, väntade 1'); end if;
-    select role into v from public.club_invites where club_id = club_a and email = 'reg1@test.invalid';
+    select role into v from matchupplevelse.club_invites where club_id = club_a and email = 'reg1@test.invalid';
     total := total + 1;
     if v is distinct from 'club_admin' then fails := fails || ('invite uppdaterar roll: '||coalesce(v,'null')||', väntade club_admin'); end if;
   exception when others then reset role; total := total + 2; fails := fails || ('invite idempotent: fel '||sqlerrm); end;
@@ -73,11 +73,11 @@ begin
   -- invite på e-post som HAR konto -> läggs till direkt (has_account = true), ingen väntande rad
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select has_account::text from public.invite_club_member(%L, %L, %L)', club_a, 'lead10@test.invalid', 'member') into v;
+    execute format('select has_account::text from matchupplevelse.invite_club_member(%L, %L, %L)', club_a, 'lead10@test.invalid', 'member') into v;
     reset role; total := total + 1;
     if v is distinct from 'true' then fails := fails || ('invite_club_member med konto: has_account='||coalesce(v,'null')||', väntade true'); end if;
     reset role;
-    select count(*) into n from public.club_invites where club_id = club_a and email = 'lead10@test.invalid';
+    select count(*) into n from matchupplevelse.club_invites where club_id = club_a and email = 'lead10@test.invalid';
     total := total + 1;
     if n <> 0 then fails := fails || ('invite med konto skapar ingen väntande rad: '||n||', väntade 0'); end if;
   exception when others then reset role; total := total + 2; fails := fails || ('invite med konto: fel '||sqlerrm); end;
@@ -85,7 +85,7 @@ begin
   -- icke-admin (ledare) kan inte bjuda in
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    perform public.invite_club_member(club_a, 'reg1@test.invalid', 'member');
+    perform matchupplevelse.invite_club_member(club_a, 'reg1@test.invalid', 'member');
     reset role; total := total + 1;
     fails := fails || 'ledare kan inte bjuda in: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -97,7 +97,7 @@ begin
   -- admin ser den väntande inbjudan
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select (count(*))::text from public.list_club_invites(%L)', club_a) into v;
+    execute format('select (count(*))::text from matchupplevelse.list_club_invites(%L)', club_a) into v;
     reset role; total := total + 1;
     if v is distinct from '1' then fails := fails || ('list_club_invites: '||coalesce(v,'null')||', väntade 1'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('list_club_invites: fel '||sqlerrm); end;
@@ -105,7 +105,7 @@ begin
   -- ledare kan inte lista inbjudningar
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    perform public.list_club_invites(club_a);
+    perform matchupplevelse.list_club_invites(club_a);
     reset role; total := total + 1;
     fails := fails || 'ledare kan inte lista inbjudningar: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -116,12 +116,12 @@ begin
 
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.invite_team_member(team_a, 'reg2@test.invalid', true);
+    perform matchupplevelse.invite_team_member(team_a, 'reg2@test.invalid', true);
     reset role;
-    select count(*) into n from public.team_invites where team_id = team_a and email = 'reg2@test.invalid';
+    select count(*) into n from matchupplevelse.team_invites where team_id = team_a and email = 'reg2@test.invalid';
     total := total + 1;
     if n <> 1 then fails := fails || ('team_invite skapad: '||n||', väntade 1'); end if;
-    select count(*) into n from public.club_invites where club_id = club_a and email = 'reg2@test.invalid';
+    select count(*) into n from matchupplevelse.club_invites where club_id = club_a and email = 'reg2@test.invalid';
     total := total + 1;
     if n <> 1 then fails := fails || ('team-invite skapar även club_invite: '||n||', väntade 1'); end if;
   exception when others then reset role; total := total + 2; fails := fails || ('invite_team_member utan konto: fel '||sqlerrm); end;
@@ -133,15 +133,15 @@ begin
   -- reg1 registrerar sig -> föreningsmedlemskap skapas, club_invite konsumeras
   begin
     insert into auth.users (id, email, aud, role) values (u_reg1, 'reg1@test.invalid', 'authenticated', 'authenticated');
-    select count(*) into n from public.club_members where club_id = club_a and user_id = u_reg1;
+    select count(*) into n from matchupplevelse.club_members where club_id = club_a and user_id = u_reg1;
     total := total + 1;
     if n <> 1 then fails := fails || ('reg1 blir föreningsmedlem vid registrering: '||n||', väntade 1'); end if;
     -- rollen från inbjudan (club_admin) ska ha följt med
-    select role into v from public.club_members where club_id = club_a and user_id = u_reg1;
+    select role into v from matchupplevelse.club_members where club_id = club_a and user_id = u_reg1;
     total := total + 1;
     if v is distinct from 'club_admin' then fails := fails || ('reg1 får inbjuden roll: '||coalesce(v,'null')||', väntade club_admin'); end if;
     -- inbjudan konsumerad
-    select count(*) into n from public.club_invites where email = 'reg1@test.invalid';
+    select count(*) into n from matchupplevelse.club_invites where email = 'reg1@test.invalid';
     total := total + 1;
     if n <> 0 then fails := fails || ('reg1 club_invite konsumerad: '||n||' kvar, väntade 0'); end if;
   exception when others then total := total + 3; fails := fails || ('reg1 materialisering: fel '||sqlerrm); end;
@@ -149,20 +149,20 @@ begin
   -- reg2 registrerar sig -> både föreningsmedlem och lagledare (huvudtränare) skapas
   begin
     insert into auth.users (id, email, aud, role) values (u_reg2, 'reg2@test.invalid', 'authenticated', 'authenticated');
-    select count(*) into n from public.club_members where club_id = club_a and user_id = u_reg2;
+    select count(*) into n from matchupplevelse.club_members where club_id = club_a and user_id = u_reg2;
     total := total + 1;
     if n <> 1 then fails := fails || ('reg2 blir föreningsmedlem: '||n||', väntade 1'); end if;
-    select count(*) into n from public.team_members where team_id = team_a and user_id = u_reg2;
+    select count(*) into n from matchupplevelse.team_members where team_id = team_a and user_id = u_reg2;
     total := total + 1;
     if n <> 1 then fails := fails || ('reg2 blir lagledare: '||n||', väntade 1'); end if;
-    select head_coach::text into v from public.team_members where team_id = team_a and user_id = u_reg2;
+    select head_coach::text into v from matchupplevelse.team_members where team_id = team_a and user_id = u_reg2;
     total := total + 1;
     if v is distinct from 'true' then fails := fails || ('reg2 head_coach från inbjudan: '||coalesce(v,'null')||', väntade true'); end if;
     -- båda inbjudningarna konsumerade
-    select count(*) into n from public.team_invites where email = 'reg2@test.invalid';
+    select count(*) into n from matchupplevelse.team_invites where email = 'reg2@test.invalid';
     total := total + 1;
     if n <> 0 then fails := fails || ('reg2 team_invite konsumerad: '||n||' kvar, väntade 0'); end if;
-    select count(*) into n from public.club_invites where email = 'reg2@test.invalid';
+    select count(*) into n from matchupplevelse.club_invites where email = 'reg2@test.invalid';
     total := total + 1;
     if n <> 0 then fails := fails || ('reg2 club_invite konsumerad: '||n||' kvar, väntade 0'); end if;
   exception when others then total := total + 5; fails := fails || ('reg2 materialisering: fel '||sqlerrm); end;
@@ -174,14 +174,14 @@ begin
   -- Lägg en ny väntande inbjudan och återkalla den
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.invite_team_member(team_a, 'reg3@test.invalid', false);
-    perform public.revoke_team_invite(team_a, 'reg3@test.invalid');
-    perform public.revoke_club_invite(club_a, 'reg3@test.invalid');
+    perform matchupplevelse.invite_team_member(team_a, 'reg3@test.invalid', false);
+    perform matchupplevelse.revoke_team_invite(team_a, 'reg3@test.invalid');
+    perform matchupplevelse.revoke_club_invite(club_a, 'reg3@test.invalid');
     reset role;
-    select count(*) into n from public.team_invites where email = 'reg3@test.invalid';
+    select count(*) into n from matchupplevelse.team_invites where email = 'reg3@test.invalid';
     total := total + 1;
     if n <> 0 then fails := fails || ('revoke_team_invite: '||n||' kvar, väntade 0'); end if;
-    select count(*) into n from public.club_invites where email = 'reg3@test.invalid';
+    select count(*) into n from matchupplevelse.club_invites where email = 'reg3@test.invalid';
     total := total + 1;
     if n <> 0 then fails := fails || ('revoke_club_invite: '||n||' kvar, väntade 0'); end if;
   exception when others then reset role; total := total + 2; fails := fails || ('revoke: fel '||sqlerrm); end;
@@ -189,7 +189,7 @@ begin
   -- admin i annan förening kan inte lista/återkalla förening A:s inbjudningar
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_bmem), true); set local role authenticated;
-    perform public.list_club_invites(club_a);
+    perform matchupplevelse.list_club_invites(club_a);
     reset role; total := total + 1;
     fails := fails || 'B-medlem kan inte lista A:s inbjudningar: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -198,7 +198,7 @@ begin
   -- och även med rättigheter blockerar deny-policyn. En direkt select ska alltså nekas.
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    select count(*) into n from public.club_invites;
+    select count(*) into n from matchupplevelse.club_invites;
     reset role; total := total + 1;
     fails := fails || ('club_invites direkt select nekas: borde ha gett fel, fick '||n||' rader');
   exception when others then reset role; total := total + 1; end;

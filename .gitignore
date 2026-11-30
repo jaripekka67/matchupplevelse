@@ -39,3 +39,7 @@ imp*.txt
 Thumbs.db
 .idea/
 *.swp
+
+# Dataexport vid flytt (innehåller lösenordshashar)
+flytt*.json
+flytt_import.sql

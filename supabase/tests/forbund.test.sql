@@ -25,21 +25,21 @@ begin
     (u_rep,   'rep@test.invalid',   'authenticated', 'authenticated'),
     (u_admin, 'admin@test.invalid', 'authenticated', 'authenticated'),
     (u_lead,  'lead@test.invalid',  'authenticated', 'authenticated');
-  insert into public.clubs (id, name, slug) values
+  insert into matchupplevelse.clubs (id, name, slug) values
     (club_a, 'Alfa IF', 'alfa-if'),
     (club_b, 'Beta FK', 'beta-fk');
-  insert into public.club_members (user_id, club_id, role) values
+  insert into matchupplevelse.club_members (user_id, club_id, role) values
     (u_admin, club_a, 'club_admin'),
     (u_lead,  club_a, 'member');
-  insert into public.federation_reps (user_id) values (u_rep);
-  insert into public.teams (id, club_id, name) values
+  insert into matchupplevelse.federation_reps (user_id) values (u_rep);
+  insert into matchupplevelse.teams (id, club_id, name) values
     (team_a, club_a, 'Alfa P13'),
     (team_b, club_b, 'Beta P13');
-  insert into public.subteams (id, team_id, name, game_format) values
+  insert into matchupplevelse.subteams (id, team_id, name, game_format) values
     (sub_a, team_a, 'A', '5v5'),
     (sub_b, team_b, 'B', '5v5');
   -- Samma match: lag A hemma, lag B borta. Plus en extra match för lag A med is_home null.
-  insert into public.fixtures (id, team_id, subteam_id, game_format, fogis_game_id, competition, competition_id, kickoff, home, away, is_home) values
+  insert into matchupplevelse.fixtures (id, team_id, subteam_id, game_format, fogis_game_id, competition, competition_id, kickoff, home, away, is_home) values
     (fx_a,  team_a, sub_a, '5v5', 'FG-100', 'P13 Vår', 'COMP-1', now() - interval '2 day', 'Alfa P13', 'Beta P13', true),
     (fx_b,  team_b, sub_b, '5v5', 'FG-100', 'P13 Vår', 'COMP-1', now() - interval '2 day', 'Alfa P13', 'Beta P13', false),
     (fx_a2, team_a, sub_a, '5v5', 'FG-101', 'P13 Vår', 'COMP-1', now() - interval '1 day', 'Alfa P13', 'Gamma P13', null);
@@ -47,7 +47,7 @@ begin
   --  Lag A (hemma) säger verdict 1 (hemma vann stort) -> dominant 'us' (Alfa dominerade)
   --  Lag B (borta) säger verdict 1 (hemma vann stort) -> dominant 'opp' (Beta tycker motståndaren=Alfa dominerade)
   --  Lag A match 2, is_home null, verdict 1 -> dominant 'unknown'
-  insert into public.match_evenness (fixture_id, team_id, verdict) values
+  insert into matchupplevelse.match_evenness (fixture_id, team_id, verdict) values
     (fx_a,  team_a, 1),
     (fx_b,  team_b, 1),
     (fx_a2, team_a, 1);
@@ -59,7 +59,7 @@ begin
   -- vanlig admin nekas
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute 'select public.evenness_overview()';
+    execute 'select matchupplevelse.evenness_overview()';
     reset role; total := total + 1;
     fails := fails || 'admin nekas evenness_overview: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
@@ -67,7 +67,7 @@ begin
   -- ledare nekas
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute 'select public.evenness_overview()';
+    execute 'select matchupplevelse.evenness_overview()';
     reset role; total := total + 1;
     fails := fails || 'ledare nekas evenness_overview: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
@@ -75,7 +75,7 @@ begin
   -- is_federation_rep: admin = false
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute 'select (public.is_federation_rep())::text' into v;
+    execute 'select (matchupplevelse.is_federation_rep())::text' into v;
     reset role; total := total + 1;
     if v is distinct from 'false' then fails := fails || ('admin is_federation_rep: '||coalesce(v,'null')||', väntade false'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('admin is_federation_rep: fel '||sqlerrm); end;
@@ -83,7 +83,7 @@ begin
   -- is_federation_rep: rep = true
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_rep), true); set local role authenticated;
-    execute 'select (public.is_federation_rep())::text' into v;
+    execute 'select (matchupplevelse.is_federation_rep())::text' into v;
     reset role; total := total + 1;
     if v is distinct from 'true' then fails := fails || ('rep is_federation_rep: '||coalesce(v,'null')||', väntade true'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('rep is_federation_rep: fel '||sqlerrm); end;
@@ -91,7 +91,7 @@ begin
   -- förbundsrepresentant når inte federation_reps-tabellen direkt (nekande policy)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_rep), true); set local role authenticated;
-    execute 'select count(*) from public.federation_reps';
+    execute 'select count(*) from matchupplevelse.federation_reps';
     reset role; total := total + 1;
     fails := fails || 'rep når inte federation_reps direkt: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -101,7 +101,7 @@ begin
   -- ---------------------------------------------------------------------------
 
   perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_rep), true); set local role authenticated;
-  execute 'select public.evenness_overview()' into ov;
+  execute 'select matchupplevelse.evenness_overview()' into ov;
   reset role;
 
   -- 3 rapporter totalt i matchlistan
