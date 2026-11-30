@@ -24,15 +24,15 @@ begin
     (u_lead,  'lead8@test.invalid',  'authenticated', 'authenticated'),
     (u_new,   'new8@test.invalid',   'authenticated', 'authenticated'),
     (u_bmem,  'bmem8@test.invalid',  'authenticated', 'authenticated');
-  insert into public.clubs (id, name, slug) values
+  insert into matchupplevelse.clubs (id, name, slug) values
     (club_a, 'Förening A8', 'forening-a8'),
     (club_b, 'Förening B8', 'forening-b8');
-  insert into public.club_members (user_id, club_id, role) values
+  insert into matchupplevelse.club_members (user_id, club_id, role) values
     (u_admin, club_a, 'club_admin'),
     (u_lead,  club_a, 'member'),
     (u_bmem,  club_b, 'member');
-  insert into public.platform_admins (user_id) values (u_super);
-  insert into public.teams (id, club_id, name) values
+  insert into matchupplevelse.platform_admins (user_id) values (u_super);
+  insert into matchupplevelse.teams (id, club_id, name) values
     (team_a, club_a, 'P13-8');
 
   -- ---------------------------------------------------------------------------
@@ -42,7 +42,7 @@ begin
   -- admin kan lägga till en ny medlem via e-post
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select (count(*))::text from public.add_club_member(%L, %L, %L)', club_a, 'new8@test.invalid', 'member') into v;
+    execute format('select (count(*))::text from matchupplevelse.add_club_member(%L, %L, %L)', club_a, 'new8@test.invalid', 'member') into v;
     reset role; total := total + 1;
     if v is distinct from '1' then fails := fails || ('admin add_club_member: '||coalesce(v,'null')||', väntade 1 rad'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('admin add_club_member: fel '||sqlerrm); end;
@@ -50,7 +50,7 @@ begin
   -- raden finns nu i club_members
   begin
     reset role;
-    select count(*) into n from public.club_members where club_id = club_a and user_id = u_new;
+    select count(*) into n from matchupplevelse.club_members where club_id = club_a and user_id = u_new;
     total := total + 1;
     if n <> 1 then fails := fails || ('ny medlem finns i club_members: '||n||', väntade 1'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ny medlem finns: fel '||sqlerrm); end;
@@ -58,9 +58,9 @@ begin
   -- add_club_member är idempotent + uppdaterar roll (member -> club_admin)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.add_club_member(club_a, 'new8@test.invalid', 'club_admin');
+    perform matchupplevelse.add_club_member(club_a, 'new8@test.invalid', 'club_admin');
     reset role;
-    select role into v from public.club_members where club_id = club_a and user_id = u_new;
+    select role into v from matchupplevelse.club_members where club_id = club_a and user_id = u_new;
     total := total + 1;
     if v is distinct from 'club_admin' then fails := fails || ('add_club_member uppdaterar roll: '||coalesce(v,'null')||', väntade club_admin'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('add_club_member uppdaterar roll: fel '||sqlerrm); end;
@@ -68,7 +68,7 @@ begin
   -- okänd e-post ger fel
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.add_club_member(club_a, 'finns-inte@test.invalid', 'member');
+    perform matchupplevelse.add_club_member(club_a, 'finns-inte@test.invalid', 'member');
     reset role; total := total + 1;
     fails := fails || 'okänd e-post ger fel: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
@@ -76,7 +76,7 @@ begin
   -- ogiltig roll ger fel
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.add_club_member(club_a, 'new8@test.invalid', 'superhacker');
+    perform matchupplevelse.add_club_member(club_a, 'new8@test.invalid', 'superhacker');
     reset role; total := total + 1;
     fails := fails || 'ogiltig roll ger fel: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
@@ -84,7 +84,7 @@ begin
   -- icke-admin (ledare) kan INTE lägga till medlemmar
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    perform public.add_club_member(club_a, 'new8@test.invalid', 'member');
+    perform matchupplevelse.add_club_member(club_a, 'new8@test.invalid', 'member');
     reset role; total := total + 1;
     fails := fails || 'ledare kan inte lägga till medlem: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -92,7 +92,7 @@ begin
   -- admin i annan förening kan INTE lägga till i förening A
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_bmem), true); set local role authenticated;
-    perform public.add_club_member(club_a, 'new8@test.invalid', 'member');
+    perform matchupplevelse.add_club_member(club_a, 'new8@test.invalid', 'member');
     reset role; total := total + 1;
     fails := fails || 'B-medlem kan inte lägga till i A: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -104,7 +104,7 @@ begin
   -- admin ser medlemmar med e-post
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select (count(*))::text from public.list_club_members(%L)', club_a) into v;
+    execute format('select (count(*))::text from matchupplevelse.list_club_members(%L)', club_a) into v;
     reset role; total := total + 1;
     -- admin, lead, new = 3
     if v is distinct from '3' then fails := fails || ('admin list_club_members: '||coalesce(v,'null')||', väntade 3'); end if;
@@ -113,7 +113,7 @@ begin
   -- ledare kan INTE lista medlemmar
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    perform public.list_club_members(club_a);
+    perform matchupplevelse.list_club_members(club_a);
     reset role; total := total + 1;
     fails := fails || 'ledare kan inte lista medlemmar: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -125,7 +125,7 @@ begin
   -- admin kan lägga till en ledare som är medlem i föreningen
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select (count(*))::text from public.add_team_member(%L, %L, %L)', team_a, 'lead8@test.invalid', true) into v;
+    execute format('select (count(*))::text from matchupplevelse.add_team_member(%L, %L, %L)', team_a, 'lead8@test.invalid', true) into v;
     reset role; total := total + 1;
     if v is distinct from '1' then fails := fails || ('admin add_team_member: '||coalesce(v,'null')||', väntade 1 rad'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('admin add_team_member: fel '||sqlerrm); end;
@@ -133,7 +133,7 @@ begin
   -- head_coach sattes
   begin
     reset role;
-    select head_coach::text into v from public.team_members where team_id = team_a and user_id = u_lead;
+    select head_coach::text into v from matchupplevelse.team_members where team_id = team_a and user_id = u_lead;
     total := total + 1;
     if v is distinct from 'true' then fails := fails || ('head_coach sattes: '||coalesce(v,'null')||', väntade true'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('head_coach sattes: fel '||sqlerrm); end;
@@ -141,7 +141,7 @@ begin
   -- kan inte lägga till ledare som inte är med i föreningen (u_bmem hör till förening B)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.add_team_member(team_a, 'bmem8@test.invalid', false);
+    perform matchupplevelse.add_team_member(team_a, 'bmem8@test.invalid', false);
     reset role; total := total + 1;
     fails := fails || 'ledare utanför föreningen nekas: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
@@ -149,7 +149,7 @@ begin
   -- admin kan lista ledare
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select (count(*))::text from public.list_team_members(%L)', team_a) into v;
+    execute format('select (count(*))::text from matchupplevelse.list_team_members(%L)', team_a) into v;
     reset role; total := total + 1;
     if v is distinct from '1' then fails := fails || ('admin list_team_members: '||coalesce(v,'null')||', väntade 1'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('admin list_team_members: fel '||sqlerrm); end;
@@ -157,9 +157,9 @@ begin
   -- admin kan ta bort en ledare
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.remove_team_member(team_a, u_lead);
+    perform matchupplevelse.remove_team_member(team_a, u_lead);
     reset role;
-    select count(*) into n from public.team_members where team_id = team_a and user_id = u_lead;
+    select count(*) into n from matchupplevelse.team_members where team_id = team_a and user_id = u_lead;
     total := total + 1;
     if n <> 0 then fails := fails || ('admin remove_team_member: '||n||' kvar, väntade 0'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('admin remove_team_member: fel '||sqlerrm); end;
@@ -171,10 +171,10 @@ begin
   -- Lägg tillbaka en ledare och ta sedan bort hen ur föreningen -> lagraden städas (trigger)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.add_team_member(team_a, 'lead8@test.invalid', false);
-    perform public.remove_club_member(club_a, u_lead);
+    perform matchupplevelse.add_team_member(team_a, 'lead8@test.invalid', false);
+    perform matchupplevelse.remove_club_member(club_a, u_lead);
     reset role;
-    select count(*) into n from public.team_members where team_id = team_a and user_id = u_lead;
+    select count(*) into n from matchupplevelse.team_members where team_id = team_a and user_id = u_lead;
     total := total + 1;
     if n <> 0 then fails := fails || ('remove_club_member städar lagmedlemskap: '||n||' kvar, väntade 0'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('remove_club_member städar: fel '||sqlerrm); end;
@@ -182,10 +182,10 @@ begin
   -- icke-admin kan inte ta bort medlem
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_bmem), true); set local role authenticated;
-    perform public.remove_club_member(club_a, u_new);
+    perform matchupplevelse.remove_club_member(club_a, u_new);
     reset role; total := total + 1;
     -- remove nekar genom exception (ingen behörighet)
-    if exists (select 1 from public.club_members where club_id = club_a and user_id = u_new) then
+    if exists (select 1 from matchupplevelse.club_members where club_id = club_a and user_id = u_new) then
       null; -- ok om raden finns kvar; men vi förväntar oss exception, inte tyst radering
     end if;
     fails := fails || 'icke-admin remove_club_member: borde ha nekats';
@@ -194,7 +194,7 @@ begin
   -- user_id_by_email ska inte vara anropbar av authenticated (revoke)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    perform public.user_id_by_email('admin8@test.invalid');
+    perform matchupplevelse.user_id_by_email('admin8@test.invalid');
     reset role; total := total + 1;
     fails := fails || 'user_id_by_email ej anropbar: borde ha nekats';
   exception when others then reset role; total := total + 1; end;

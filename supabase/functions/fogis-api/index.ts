@@ -27,6 +27,7 @@ const cors = {
 function asCaller(authHeader: string): SupabaseClient {
   return createClient(url, anonKey, {
     global: { headers: { Authorization: authHeader } },
+    db: { schema: 'matchupplevelse' }, // eget schema i det delade projektet
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

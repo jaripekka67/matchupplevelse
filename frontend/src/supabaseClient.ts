@@ -34,6 +34,8 @@ export function getClient(): SupabaseClient {
   }
   client = createClient(cfg.url, cfg.anonKey, {
     auth: { persistSession: true, autoRefreshToken: true },
+    // Appen har ett eget schema i det delade Supabase-projektet (inte public).
+    db: { schema: 'matchupplevelse' },
   });
   return client;
 }

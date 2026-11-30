@@ -3,15 +3,15 @@
 -- upptäcka oenighet robust (på id, inte på namngissning).
 -- Ren omdefiniering (create or replace), inga schemaändringar.
 
-create or replace function public.evenness_overview()
+create or replace function matchupplevelse.evenness_overview()
 returns jsonb
 language plpgsql stable security definer
-set search_path = public
+set search_path = matchupplevelse
 as $$
 declare
   result jsonb;
 begin
-  if not public.is_federation_rep() then
+  if not matchupplevelse.is_federation_rep() then
     raise exception 'Ingen behörighet' using errcode = '42501';
   end if;
 
@@ -35,10 +35,10 @@ begin
         when (me.verdict = 1 and f.is_home) or (me.verdict = 3 and not f.is_home) then 'us'
         else 'opp'
       end as dominant
-    from public.match_evenness me
-    join public.fixtures f on f.id = me.fixture_id and f.team_id = me.team_id
-    join public.teams t on t.id = me.team_id
-    join public.clubs c on c.id = t.club_id
+    from matchupplevelse.match_evenness me
+    join matchupplevelse.fixtures f on f.id = me.fixture_id and f.team_id = me.team_id
+    join matchupplevelse.teams t on t.id = me.team_id
+    join matchupplevelse.clubs c on c.id = t.club_id
   )
   select jsonb_build_object(
     'series', coalesce((
@@ -101,5 +101,5 @@ begin
   return result;
 end $$;
 
-revoke execute on function public.evenness_overview() from public, anon;
-grant  execute on function public.evenness_overview() to authenticated;
+revoke execute on function matchupplevelse.evenness_overview() from public, anon;
+grant  execute on function matchupplevelse.evenness_overview() to authenticated;

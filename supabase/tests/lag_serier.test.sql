@@ -25,20 +25,20 @@ begin
     (u_admin, 'admin@test.invalid', 'authenticated', 'authenticated'),
     (u_lead,  'lead@test.invalid',  'authenticated', 'authenticated'),
     (u_bmem,  'bmem@test.invalid',  'authenticated', 'authenticated');
-  insert into public.clubs (id, name, slug) values
+  insert into matchupplevelse.clubs (id, name, slug) values
     (club_a, 'Förening A', 'forening-a'),
     (club_b, 'Förening B', 'forening-b');
-  insert into public.club_members (user_id, club_id, role) values
+  insert into matchupplevelse.club_members (user_id, club_id, role) values
     (u_admin, club_a, 'club_admin'),
     (u_lead,  club_a, 'member'),
     (u_bmem,  club_b, 'member');
-  insert into public.platform_admins (user_id) values (u_super);
-  insert into public.teams (id, club_id, name) values
+  insert into matchupplevelse.platform_admins (user_id) values (u_super);
+  insert into matchupplevelse.teams (id, club_id, name) values
     (team_a, club_a, 'P13'),
     (team_b, club_b, 'P13');
-  insert into public.team_members (user_id, team_id, head_coach) values
+  insert into matchupplevelse.team_members (user_id, team_id, head_coach) values
     (u_lead, team_a, true);
-  insert into public.subteams (id, team_id, name, game_format, fogis_team_id) values
+  insert into matchupplevelse.subteams (id, team_id, name, game_format, fogis_team_id) values
     (sub_a, team_a, 'P13 Lag 1', '5v5', '111');
 
   -- ---------------------------------------------------------------------------
@@ -48,7 +48,7 @@ begin
   -- ledare: in_team egen = true
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute format('select (public.in_team(%L))::text', team_a) into v;
+    execute format('select (matchupplevelse.in_team(%L))::text', team_a) into v;
     reset role; total := total + 1;
     if v is distinct from 'true' then fails := fails || ('ledare in_team egen: '||coalesce(v,'null')||', väntade true'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ledare in_team egen: fel '||sqlerrm); end;
@@ -56,7 +56,7 @@ begin
   -- ledare: in_team annan förenings lag = false
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute format('select (public.in_team(%L))::text', team_b) into v;
+    execute format('select (matchupplevelse.in_team(%L))::text', team_b) into v;
     reset role; total := total + 1;
     if v is distinct from 'false' then fails := fails || ('ledare in_team annan: '||coalesce(v,'null')||', väntade false'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ledare in_team annan: fel '||sqlerrm); end;
@@ -64,7 +64,7 @@ begin
   -- föreningsadmin: in_team utan lagmedlemskap = true (admin ser allt i föreningen)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('select (public.in_team(%L))::text', team_a) into v;
+    execute format('select (matchupplevelse.in_team(%L))::text', team_a) into v;
     reset role; total := total + 1;
     if v is distinct from 'true' then fails := fails || ('admin in_team egen förening: '||coalesce(v,'null')||', väntade true'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('admin in_team egen förening: fel '||sqlerrm); end;
@@ -72,7 +72,7 @@ begin
   -- team_club läcker inte: användare i förening B får null för lag i förening A
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_bmem), true); set local role authenticated;
-    execute format('select coalesce((public.team_club(%L))::text, ''NULL'')', team_a) into v;
+    execute format('select coalesce((matchupplevelse.team_club(%L))::text, ''NULL'')', team_a) into v;
     reset role; total := total + 1;
     if v is distinct from 'NULL' then fails := fails || ('team_club läcker inte: '||coalesce(v,'null')||', väntade NULL'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('team_club läcker inte: fel '||sqlerrm); end;
@@ -84,7 +84,7 @@ begin
   -- 7v7 tillåts
   begin
     reset role;
-    execute format('insert into public.subteams (team_id, name, game_format) values (%L, ''7-manna'', ''7v7'')', team_a);
+    execute format('insert into matchupplevelse.subteams (team_id, name, game_format) values (%L, ''7-manna'', ''7v7'')', team_a);
     get diagnostics n = row_count;
     reset role; total := total + 1;
     if n <> 1 then fails := fails || ('7v7 tillåts: '||n||' rader, väntade 1'); end if;
@@ -93,7 +93,7 @@ begin
   -- 11v11 nekas (CHECK)
   begin
     reset role;
-    execute format('insert into public.subteams (team_id, name, game_format) values (%L, ''11-manna'', ''11v11'')', team_a);
+    execute format('insert into matchupplevelse.subteams (team_id, name, game_format) values (%L, ''11-manna'', ''11v11'')', team_a);
     reset role; total := total + 1;
     fails := fails || '11v11 nekas: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
@@ -101,7 +101,7 @@ begin
   -- 9v9 nekas (CHECK)
   begin
     reset role;
-    execute format('insert into public.subteams (team_id, name, game_format) values (%L, ''9-manna'', ''9v9'')', team_a);
+    execute format('insert into matchupplevelse.subteams (team_id, name, game_format) values (%L, ''9-manna'', ''9v9'')', team_a);
     reset role; total := total + 1;
     fails := fails || '9v9 nekas: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
@@ -116,9 +116,9 @@ begin
     expected_a int;
   begin
     reset role;
-    select count(*) into expected_a from public.subteams where team_id = team_a;
+    select count(*) into expected_a from matchupplevelse.subteams where team_id = team_a;
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute 'select (count(*))::text from public.subteams' into v;
+    execute 'select (count(*))::text from matchupplevelse.subteams' into v;
     reset role; total := total + 1;
     if v is distinct from expected_a::text then fails := fails || ('ledare ser egna lagets subteams: '||coalesce(v,'null')||', väntade '||expected_a); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('ledare ser egna lagets subteams: fel '||sqlerrm); end;
@@ -126,7 +126,7 @@ begin
   -- annan förenings medlem ser inga av förening A:s lag
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_bmem), true); set local role authenticated;
-    execute format('select (count(*))::text from public.teams where club_id = %L', club_a) into v;
+    execute format('select (count(*))::text from matchupplevelse.teams where club_id = %L', club_a) into v;
     reset role; total := total + 1;
     if v is distinct from '0' then fails := fails || ('B-medlem ser 0 av A:s lag: '||coalesce(v,'null')||', väntade 0'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('B-medlem ser 0 av A:s lag: fel '||sqlerrm); end;
@@ -134,7 +134,7 @@ begin
   -- anon ser inga lag
   begin
     perform set_config('request.jwt.claims', '', true); set local role anon;
-    execute 'select (count(*))::text from public.teams' into v;
+    execute 'select (count(*))::text from matchupplevelse.teams' into v;
     reset role; total := total + 1;
     if v is distinct from '0' then fails := fails || ('anon ser 0 lag: '||coalesce(v,'null')||', väntade 0'); end if;
   exception when others then reset role; total := total + 1; fails := fails || ('anon ser 0 lag: fel '||sqlerrm); end;
@@ -146,7 +146,7 @@ begin
   -- ledare kan INTE skapa subteam (bara admin)
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_lead), true); set local role authenticated;
-    execute format('insert into public.subteams (team_id, name, game_format) values (%L, ''Hack'', ''5v5'')', team_a);
+    execute format('insert into matchupplevelse.subteams (team_id, name, game_format) values (%L, ''Hack'', ''5v5'')', team_a);
     reset role; total := total + 1;
     fails := fails || 'ledare kan inte skapa subteam: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -154,7 +154,7 @@ begin
   -- föreningsadmin KAN skapa subteam i egen förening
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('insert into public.subteams (team_id, name, game_format) values (%L, ''P13 Lag 2'', ''3v3'')', team_a);
+    execute format('insert into matchupplevelse.subteams (team_id, name, game_format) values (%L, ''P13 Lag 2'', ''3v3'')', team_a);
     get diagnostics n = row_count;
     reset role; total := total + 1;
     if n <> 1 then fails := fails || ('admin skapar subteam: '||n||' rader, väntade 1'); end if;
@@ -163,7 +163,7 @@ begin
   -- föreningsadmin kan INTE skapa subteam i annan förening
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('insert into public.subteams (team_id, name, game_format) values (%L, ''Hack'', ''5v5'')', team_b);
+    execute format('insert into matchupplevelse.subteams (team_id, name, game_format) values (%L, ''Hack'', ''5v5'')', team_b);
     reset role; total := total + 1;
     fails := fails || 'admin kan inte skapa subteam i annan förening: borde ha nekats';
   exception when others then reset role; total := total + 1; end;
@@ -171,7 +171,7 @@ begin
   -- föreningsadmin KAN skapa serie i egen förening
   begin
     perform set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', u_admin), true); set local role authenticated;
-    execute format('insert into public.series (team_id, competition_id, name, season) values (%L, ''C1'', ''Serie 1'', ''2026'')', team_a);
+    execute format('insert into matchupplevelse.series (team_id, competition_id, name, season) values (%L, ''C1'', ''Serie 1'', ''2026'')', team_a);
     get diagnostics n = row_count;
     reset role; total := total + 1;
     if n <> 1 then fails := fails || ('admin skapar serie: '||n||' rader, väntade 1'); end if;
@@ -180,7 +180,7 @@ begin
   -- lag kan inte flyttas till annan förening (trigger)
   begin
     reset role;
-    execute format('update public.teams set club_id = %L where id = %L', club_b, team_a);
+    execute format('update matchupplevelse.teams set club_id = %L where id = %L', club_b, team_a);
     reset role; total := total + 1;
     fails := fails || 'lag kan inte flyttas: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
@@ -188,7 +188,7 @@ begin
   -- lagmedlem utanför föreningen nekas (trigger)
   begin
     reset role;
-    execute format('insert into public.team_members (user_id, team_id) values (%L, %L)', u_bmem, team_a);
+    execute format('insert into matchupplevelse.team_members (user_id, team_id) values (%L, %L)', u_bmem, team_a);
     reset role; total := total + 1;
     fails := fails || 'lagmedlem utanför föreningen nekas: borde ha gett fel';
   exception when others then reset role; total := total + 1; end;
