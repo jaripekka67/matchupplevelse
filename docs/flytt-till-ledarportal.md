@@ -26,8 +26,14 @@ klienten och i Edge Function `fogis-api`. Kör som i övriga delade projekt: mig
 6. **Prova:** logga in, öppna förening, lag och serie, spara en matchupplevelse, förbundsvyn, FOGIS-import och en inbjudan.
 
 ## Avsluta gamla projektet
-Först när allt är provat: pausa Matchupplevelse_dev i någon vecka (kan återställas), och radera sedan under
-Project Settings → General → Delete project. Raderingen kan inte ångras.
+Projekt på betald plan går inte att pausa (Supabase: de körs alltid), så besparingen kommer först när projektet raderas.
+Radering kan inte ångras. Gör därför så här, i ordning:
+
+1. Spara `flytt.json` (all tabelldata och användarna, med lösenordshashar) på en säker plats, aldrig i git.
+2. Ladda ner en backup under Database → Backups i gamla projektet.
+3. Kontrollera att Storage är tomt (appen använder ingen storage) och att `fogis-api` är deployad i det nya projektet.
+4. Använd appen mot ledarportal_dev i några dagar (inloggning, matcher, FOGIS-import) för att se om något saknas.
+5. Radera under Project Settings → General → Delete project.
 
 ## Att känna till
 - `auth.users` är gemensam. Inloggningen i appen fungerar nu med alla konton i ledarportal_dev, men åtkomst till data styrs som förut av
